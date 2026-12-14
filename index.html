@@ -379,8 +379,8 @@
 .girl-img{object-position:center 18%!important}
 .hero{position:relative;overflow:hidden}
 .hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:1}
-.hero .girl-wrap{opacity:0}
-.hero-shade{z-index:2}.hero-copy{z-index:3;position:relative}
+.hero .girl-wrap{opacity:1;left:auto;right:0;width:64%;z-index:2;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 38%);mask-image:linear-gradient(90deg,transparent 0,#000 38%)}
+.hero-shade{z-index:3}.hero-copy{z-index:6;position:absolute}
 .capsule{position:relative;overflow:hidden}
 .capsule-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;z-index:0}
 .capsule .girl-wrap{z-index:1}
@@ -1327,7 +1327,7 @@ renderHomeRecent();
 </script>
 <script>
 (function(){
-  fetch('video.b64').then(function(r){return r.text();}).then(function(b64){
+  fetch('video.b64?v=3').then(function(r){return r.text();}).then(function(b64){
     var bin=atob(b64.trim()), bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
     var url=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
