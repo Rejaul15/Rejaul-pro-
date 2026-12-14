@@ -385,6 +385,12 @@
 .capsule-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;z-index:0}
 .capsule .girl-wrap{z-index:1}
 </style>
+<style>
+.scene-banner{position:relative;border-radius:24px;overflow:hidden;margin:0 0 16px;border:1px solid rgba(103,232,249,.35);box-shadow:0 18px 44px rgba(0,0,0,.5),0 0 32px rgba(37,99,235,.25)}
+.scene-banner img{width:100%;height:230px;object-fit:cover;object-position:center 22%;display:block}
+.scene-banner .scene-cap{position:absolute;left:16px;right:16px;bottom:12px;z-index:2;font-family:"Rajdhani",sans-serif;font-size:24px;font-weight:700;letter-spacing:.06em;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.9)}
+.scene-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(3,12,24,.88),transparent 55%)}
+</style>
 </head>
 <body>
 <div class="app">
@@ -1327,7 +1333,7 @@ renderHomeRecent();
 </script>
 <script>
 (function(){
-  fetch('video.b64?v=3').then(function(r){return r.text();}).then(function(b64){
+  fetch('video.b64?v=4').then(function(r){return r.text();}).then(function(b64){
     var bin=atob(b64.trim()), bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
     var url=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
@@ -1342,6 +1348,33 @@ renderHomeRecent();
     addVideo('.hero','hero-video');
     addVideo('.capsule','capsule-video');
   }).catch(function(){});
+})();
+</script>
+<script>
+(function(){
+  function loadScene(file){return fetch(file+'?v=4').then(function(r){return r.text();}).then(function(b){return 'data:image/webp;base64,'+b.trim();});}
+  function banner(viewId,src,cap){
+    var view=document.getElementById(viewId); if(!view||view.querySelector('.scene-banner'))return;
+    var d=document.createElement('div'); d.className='scene-banner';
+    d.innerHTML='<img alt=""><div class="scene-cap">'+cap+'</div>';
+    d.querySelector('img').src=src;
+    view.insertBefore(d,view.firstChild);
+  }
+  loadScene('scene-analyzer.b64').then(function(src){banner('view-analyzer',src,'CHART ANALYZER');});
+  loadScene('scene-history.b64').then(function(src){
+    banner('view-history',src,'SIGNAL HISTORY');
+    new MutationObserver(function(){
+      document.querySelectorAll('#view-history .empty img').forEach(function(i){if(i.src!==src)i.src=src;});
+    }).observe(document.getElementById('view-history'),{childList:true,subtree:true});
+  });
+  loadScene('scene-profile.b64').then(function(src){
+    document.querySelectorAll('#view-profile .girl-img').forEach(function(i){i.src=src;});
+  });
+  loadScene('scene-result.b64').then(function(src){
+    new MutationObserver(function(){
+      document.querySelectorAll('#view-result .signal-avatar').forEach(function(i){if(i.src!==src)i.src=src;});
+    }).observe(document.getElementById('view-result'),{childList:true,subtree:true});
+  });
 })();
 </script>
 </body>
