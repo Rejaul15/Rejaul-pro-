@@ -1115,27 +1115,45 @@ function analyzeCandles(data,pair){
 }
 
 /* ================= FEED (Yahoo M1) ================= */
+let feedRoute=0;
 async function fetchCandles(sym){
+ const bust='&_='+Date.now();
+ const y1='https://query1.finance.yahoo.com/v8/finance/chart/'+sym+'?interval=1m&range=1d'+bust;
+ const y2='https://query2.finance.yahoo.com/v8/finance/chart/'+sym+'?interval=1m&range=1d'+bust;
  const urls=[
-  'https://query1.finance.yahoo.com/v8/finance/chart/'+sym+'?interval=1m&range=1d',
-  'https://query2.finance.yahoo.com/v8/finance/chart/'+sym+'?interval=1m&range=1d',
-  'https://api.allorigins.win/raw?url='+encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/'+sym+'?interval=1m&range=1d'),
-  'https://corsproxy.io/?url='+encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/'+sym+'?interval=1m&range=1d')
+  y1,y2,
+  'https://api.allorigins.win/raw?url='+encodeURIComponent(y1),
+  'https://corsproxy.io/?url='+encodeURIComponent(y1),
+  'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(y2)
  ];
- for(const u of urls){
+ const order=urls.map((u,i)=>urls[(i+feedRoute)%urls.length]);
+ const attempt=async(u,idx)=>{
+  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),4500);
   try{
-   const r=await fetch(u,{cache:'no-store'});if(!r.ok)continue;
+   const r=await fetch(u,{cache:'no-store',signal:ctl.signal});if(!r.ok)throw 0;
    const j=await r.json();const res=j&&j.chart&&j.chart.result&&j.chart.result[0];
-   if(!res||!res.timestamp)continue;
+   if(!res||!res.timestamp)throw 0;
    const q=res.indicators.quote[0],out=[];
    for(let i=0;i<res.timestamp.length;i++){
     if(q.open[i]==null||q.close[i]==null)continue;
     out.push({t:res.timestamp[i],o:q.open[i],h:q.high[i]??Math.max(q.open[i],q.close[i]),l:q.low[i]??Math.min(q.open[i],q.close[i]),c:q.close[i]});
    }
-   if(out.length>=12)return out.slice(-140);
-  }catch(e){}
- }
- return null;
+   if(out.length<12)throw 0;
+   const candles=out.slice(-140);
+   /* App parity: Yahoo meta.regularMarketPrice is the sub-minute live price
+      that moves the forming candle between M1 closes. */
+   const meta=res.meta||{};
+   if(meta.regularMarketPrice>0&&Math.abs(meta.regularMarketPrice-candles[candles.length-1].c)/candles[candles.length-1].c<0.025){
+    candles.metaPrice=meta.regularMarketPrice;candles.metaTime=meta.regularMarketTime||0;
+    const last=candles[candles.length-1];
+    const bucket=meta.regularMarketTime?Math.floor(meta.regularMarketTime/60)*60:last.t;
+    if(bucket===last.t){last.c=meta.regularMarketPrice;last.h=Math.max(last.h,last.c);last.l=Math.min(last.l,last.c)}
+   }
+   feedRoute=(feedRoute+idx)%urls.length;
+   return candles;
+  }finally{clearTimeout(to)}
+ };
+ try{return await Promise.any(order.map((u,i)=>attempt(u,i)))}catch(e){return null}
 }
 
 /* ================= AUTH / ACCESS ================= */
@@ -1328,7 +1346,7 @@ const STEPS=[
 ['13','Multi-Strategy Comparison','মাল্টি-স্ট্র্যাটেজি তুলনা'],['14','Multi-Oscillator & Momentum Confluence','মাল্টি-অসিলেটর ও মোমেন্টাম কনফ্লুয়েন্স'],
 ['15','Final Next Candle Prediction','চূড়ান্ত পরবর্তী ক্যান্ডেল পূর্বাভাস']];
 let live={stage:'SETUP_PAIRS',pair:PAIRS[0],candles:[],feed:'Idle',feedMsg:'',timer:null,visible:40,pan:0,inspect:-1,
- analyzing:false,result:null,steps:null,error:null,search:'',dispClose:null,dispFrom:null,dispStart:0,lastTickKey:''};
+ analyzing:false,result:null,steps:null,error:null,search:'',dispClose:null,dispFrom:null,dispStart:0,lastTickKey:'',realCandles:[],tickPrice:null,tickAnchor:null,tickAt:0,tickVol:0,lastPollAt:0,pollBusy:false};
 function feedBadge(){
  const wk=isWeekend();
  if(wk)return['CLOSED','#FFB300'];
@@ -1459,7 +1477,7 @@ function renderLiveStage(){
   $$('[data-pair]',el).forEach(b=>b.onclick=()=>{
    playCue('click');
    const p=PAIRS.find(x=>x.name===b.dataset.pair);
-   if(p.name!==live.pair.name){live.pair=p;live.candles=[];live.feed='Connecting';live.pan=0;live.inspect=-1;live.result=null;live.steps=null;live.error=null}
+   if(p.name!==live.pair.name){live.pair=p;live.candles=[];live.realCandles=[];live.tickPrice=null;live.tickAnchor=null;live.dispClose=null;live.feed='Connecting';live.pan=0;live.inspect=-1;live.result=null;live.steps=null;live.error=null}
    live.stage='CONFIRM_CARD';renderLiveStage();refreshLiveFeed();
   });
   return;
@@ -1714,14 +1732,71 @@ function drawLiveChart(now){
  }
  const spot=$('#spotPrice');if(spot&&lc)spot.textContent=fmt(lc.c,p.dec);
 }
+
+/* ===== Live tick engine: candle moves every frame between Yahoo polls.
+   Synthesized ticks only animate the forming candle's close around the
+   latest REAL Yahoo price (anchor); every poll replaces display candles
+   with real OHLC, so values converge to real data. Signal engine always
+   fetches/uses real candles only, never synthesized ticks. ===== */
+function medianRange(candles){
+ const r=candles.slice(-30).map(c=>c.h-c.l).filter(x=>x>0).sort((a,b)=>a-b);
+ return r.length?r[Math.floor(r.length/2)]:0;
+}
+function anchorTick(data){
+ const last=data[data.length-1];if(!last)return;
+ live.realCandles=data;
+ live.tickAnchor=(data.metaPrice>0?data.metaPrice:last.c);
+ if(live.tickPrice==null||Math.abs(live.tickPrice-live.tickAnchor)/live.tickAnchor>0.002)live.tickPrice=live.tickAnchor;
+ const mr=medianRange(data);
+ live.tickVol=mr>0?mr*0.045:live.tickAnchor*0.00004;
+ live.lastPollAt=Date.now();
+}
+function tickLive(nowMs){
+ if(RP.screen!=='live'||live.stage==='SETUP_PAIRS'||!live.candles.length)return;
+ if(isWeekend()||live.feed==='MarketClosed')return;
+ const last=live.candles[live.candles.length-1];
+ const nowSec=nowMs/1000,minuteStart=Math.floor(nowSec/60)*60;
+ /* Rollover: new minute -> new candle immediately, no refresh needed.
+    Only when last candle is the previous minute (feed is current);
+    if feed lags more, the next poll reconciles instead of faking bars. */
+ if(last.t<minuteStart&&last.t>=minuteStart-60){
+  const o=live.tickPrice!=null?live.tickPrice:last.c;
+  live.candles.push({t:minuteStart,o,h:o,l:o,c:o});
+  if(live.candles.length>140)live.candles=live.candles.slice(-140);
+  live.tickAnchor=o;live.dispClose=o;live.dispFrom=o;live.lastTickKey='';
+  refreshLiveFeed();
+  return;
+ }
+ if(last.t!==minuteStart)return; /* stale feed: don't fake movement on old bar */
+ const dt=Math.min(1,Math.max(0,(nowMs-(live.tickAt||nowMs))/1000));
+ live.tickAt=nowMs;
+ if(live.tickPrice==null)live.tickPrice=last.c;
+ if(live.tickAnchor==null)live.tickAnchor=last.c;
+ /* mean-reverting random walk around the real anchor price */
+ const vol=(live.tickVol||last.c*0.00004)*Math.sqrt(dt||0.016);
+ live.tickPrice+=(live.tickAnchor-live.tickPrice)*Math.min(1,dt*1.6)+(Math.random()-0.5)*2*vol;
+ /* keep synthesized excursion tiny vs a real M1 range */
+ const cap=(live.tickVol||0)*6;
+ if(cap>0)live.tickPrice=Math.max(live.tickAnchor-cap,Math.min(live.tickAnchor+cap,live.tickPrice));
+ last.c=live.tickPrice;
+ last.h=Math.max(last.h,last.c);last.l=Math.min(last.l,last.c);
+}
 async function refreshLiveFeed(force){
- if(RP.screen!=='live')return;
+ if(RP.screen!=='live'||live.pollBusy)return;
+ live.pollBusy=true;
  const p=live.pair;
  if(!live.candles.length)live.feed='Connecting';
- const data=await fetchCandles(p.sym);
+ let data=null;
+ try{data=await fetchCandles(p.sym)}finally{live.pollBusy=false}
  if(p!==live.pair)return;
  if(data){
+  anchorTick(data);
   live.candles=data;live.feed='Connected';live.feedMsg='';
+  /* keep forming candle at tick price so it never freezes between polls */
+  const lc=live.candles[live.candles.length-1];
+  if(lc&&lc.t===Math.floor(Date.now()/60000)*60&&live.tickPrice!=null){
+   lc.c=live.tickPrice;lc.h=Math.max(lc.h,lc.c);lc.l=Math.min(lc.l,lc.c);
+  }
   const age=Date.now()/1000-data[data.length-1].t;
   if(age>1800&&!isWeekend()){live.feed='MarketClosed';live.feedMsg='Real market feed is inactive (last M1 candle '+Math.floor(age/60)+'m ago).'}
  }else{
@@ -1734,7 +1809,7 @@ async function refreshLiveFeed(force){
 function startLivePolling(){
  stopLivePolling();
  if(live.stage!=='SETUP_PAIRS')refreshLiveFeed();
- live.timer=setInterval(()=>{if(live.stage!=='SETUP_PAIRS')refreshLiveFeed()},5000);
+ live.timer=setInterval(()=>{if(live.stage!=='SETUP_PAIRS')refreshLiveFeed()},1500);
 }
 function stopLivePolling(){if(live.timer){clearInterval(live.timer);live.timer=null}}
 function freshSteps(){
@@ -2950,7 +3025,7 @@ RP.onFrame=function(now){
  if(RP.screen==='live'){
   drawArena(now);
   const sec=Math.floor(now/1000);
-  if(live.stage!=='SETUP_PAIRS')drawLiveChart(now);
+  if(live.stage!=='SETUP_PAIRS'){tickLive(Date.now());drawLiveChart(now)}
   if(sec!==lastSec){lastSec=sec}
   if(live.result)drawFrozenChart(now);
  }
