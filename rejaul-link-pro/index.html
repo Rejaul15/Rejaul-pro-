@@ -267,9 +267,9 @@
     <p>Heartbeat: <code id="statusTopic"></code> →
        <code>{"online":true,"quotex_connected":true,"markets_with_data":52,"markets_total":52,"updated_at":&lt;epoch&gt;}</code></p>
     <p>Market payload:
-       <code>{"asset":"EURUSD_otc","type":"otc"|"real","price":1.08472,"updated_at":&lt;epoch&gt;,"candles":[[epoch,open,close,high,low],...]}</code>
+       <code>{"asset":"EURUSD_otc","type":"otc"|"real","price":1.08472,"candle_time":&lt;epoch seconds, running candle START&gt;,"data_at":&lt;epoch ms, published at&gt;,"last_tick_at":&lt;epoch ms&gt;,"updated_at":&lt;epoch&gt;,"candles":[[epoch,open,close,high,low],...]}</code>
        Candle row order is <b>[epoch, open, close, high, low]</b>, 1-minute candles,
-       oldest first, last row is the running candle.</p>
+       oldest first, last row is the running candle. <code>candle_time</code> is that running candle's start time (closes at <code>candle_time+60</code>).</p>
     <p>Assets: 26 OTC (<code>EURUSD_otc</code>, <code>GBPUSD_otc</code>, <code>XAUUSD_otc</code>, …)
        and 26 Real (<code>EURUSD</code>, <code>GBPUSD</code>, <code>XAUUSD</code>, …) — same link.</p>
     <h4>Python (paho-mqtt)</h4>
@@ -390,7 +390,7 @@
   function formatClock(epoch) {
     var d = new Date(epoch * 1000);
     try {
-      return d.toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      return d.toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
     } catch (e) {
       return d.toTimeString().slice(0, 8);
     }
@@ -568,8 +568,11 @@
     card.line1.innerHTML = "";
     var b1 = document.createElement("b"); b1.textContent = count + " candles";
     card.line1.appendChild(b1);
+    var candleTime = (typeof d.candle_time === "number" && isFinite(d.candle_time))
+      ? d.candle_time : (last ? last[0] : null);
     card.line1.appendChild(document.createTextNode(
-      last ? " · running candle " + formatClock(last[0]) : " · no running candle yet"));
+      candleTime ? " · candle time " + formatClock(candleTime) + " (Dhaka)"
+                 : " · no running candle yet"));
 
     updateCardAge(d, card);
     drawCandles(card, candles);
@@ -587,10 +590,13 @@
     card.line2.appendChild(age);
     var candles = Array.isArray(d.candles) ? d.candles : [];
     var last = candles.length ? candles[candles.length - 1] : null;
-    if (last && isFinite(last[0])) {
-      var into = Math.floor(nowSec() - last[0]);
+    var ct = (typeof d.candle_time === "number" && isFinite(d.candle_time))
+      ? d.candle_time : (last ? last[0] : null);
+    if (ct && isFinite(ct)) {
+      var into = Math.floor(nowSec() - ct);
       if (into >= 0 && into < 60) {
-        card.line2.appendChild(document.createTextNode(" · candle " + into + "s in"));
+        card.line2.appendChild(document.createTextNode(
+          " · candle " + into + "s in, closes in " + (60 - into) + "s"));
       }
     }
     if (d._cached) card.line2.appendChild(document.createTextNode(" · saved copy, awaiting live"));
