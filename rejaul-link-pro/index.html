@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REJAUL LINK PRO — Live Quotex Data</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#050914;color:#e8f2ff}
+  header{padding:22px 18px;background:linear-gradient(135deg,#0b1030,#12325e)}
+  h1{margin:0;font-size:26px;letter-spacing:.5px}
+  h1 span{color:#00e5ff}
+  .sub{color:#9adbe8;margin-top:6px;font-size:14px}
+  #status{margin:14px 18px;padding:12px 14px;border:1px solid #2a3f7a;border-radius:14px;background:#0a1128}
+  .on{color:#00e676}.off{color:#ff3d71}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;padding:6px 18px 18px}
+  .card{border:1px solid #2a3f7a;border-radius:16px;background:#0a1128;padding:14px}
+  .card h3{margin:0 0 4px;font-size:17px}
+  .type{color:#00e5ff;font-size:12px;font-weight:700}
+  .price{font-size:22px;font-weight:800;margin:6px 0}
+  .meta{color:#8fa3c8;font-size:12px}
+  details{margin:0 18px 22px;border:1px solid #2a3f7a;border-radius:14px;background:#0a1128;padding:14px}
+  pre{overflow:auto;background:#050914;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.5}
+  code{color:#bfefff}
+</style>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>REJAUL <span>LINK PRO</span></h1>
+  <div class="sub">Live Quotex candle data — Real + OTC, one link for all markets. Data flows while the REJAUL LINK PRO app is online on the phone.</div>
+</header>
+<div id="status">Connecting…</div>
+<div id="grid"></div>
+<details open>
+  <summary><b>Bot / AI integration</b> — how to connect your bot to this data</summary>
+  <p>Transport: <b>MQTT</b>. Broker <code>broker.emqx.io</code>, TLS port <code>8883</code>,
+     or WebSocket <code>wss://broker.emqx.io:8084/mqtt</code>. No username/password.</p>
+  <p>Subscribe topic: <code id="topicPattern"></code> — one live message per market — the app publishes every few seconds while online,
+     so first data arrives within seconds of subscribing.</p>
+  <p>Heartbeat: <code id="statusTopic"></code> →
+     <code>{"online":true,"quotex_connected":true,"markets_with_data":52,"updated_at":&lt;epoch&gt;}</code></p>
+  <p>Market payload:
+     <code>{"asset":"EURUSD_otc","type":"otc"|"real","price":1.08472,"updated_at":&lt;epoch&gt;,"candles":[[epoch,open,close,high,low],...]}</code>
+     Candle row order is <b>[epoch, open, close, high, low]</b>, 1-minute candles,
+     oldest first, last row is the running candle.</p>
+  <p>Assets: 26 OTC (<code>EURUSD_otc</code>, <code>GBPUSD_otc</code>, <code>XAUUSD_otc</code>, …)
+     and 26 Real (<code>EURUSD</code>, <code>GBPUSD</code>, <code>XAUUSD</code>, …) — same link.</p>
+  <h4>Python (paho-mqtt)</h4>
+  <pre id="pyExample"></pre>
+  <h4>JavaScript (mqtt)</h4>
+  <pre id="jsExample"></pre>
+  <p>Check <code>updated_at</code> / heartbeat <code>online</code> before using a signal.
+     Keep the link id secret — anyone with it can read the data.</p>
+</details>
+<script>
+(function () {
+  var id = new URLSearchParams(location.search).get("id") || "";
+  var statusEl = document.getElementById("status");
+  var grid = document.getElementById("grid");
+  var cards = {};
+  if (!/^[a-f0-9]{32,}$/.test(id)) {
+    statusEl.innerHTML = "<span class='off'>● Invalid link</span> — this page needs a valid REJAUL LINK PRO data link (?id=…).";
+    return;
+  }
+  var base = "rejaul/linkpro/" + id;
+  document.getElementById("topicPattern").textContent = base + "/+";
+  document.getElementById("statusTopic").textContent = base + "/status";
+  document.getElementById("pyExample").textContent =
+    "import json, ssl\n" +
+    "import paho.mqtt.client as mqtt\n\n" +
+    "def on_message(client, userdata, msg):\n" +
+    "    data = json.loads(msg.payload)\n" +
+    "    print(msg.topic, data.get('asset'), data.get('price'))\n\n" +
+    "c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)\n" +
+    "c.tls_set(cert_reqs=ssl.CERT_REQUIRED)\n" +
+    "c.on_message = on_message\n" +
+    "c.connect('broker.emqx.io', 8883)\n" +
+    "c.subscribe('" + base + "/+')\n" +
+    "c.loop_forever()";
+  document.getElementById("jsExample").textContent =
+    "const mqtt = require('mqtt');\n" +
+    "const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt');\n" +
+    "client.on('connect', () => client.subscribe('" + base + "/+'));\n" +
+    "client.on('message', (topic, payload) => {\n" +
+    "  const data = JSON.parse(payload.toString());\n" +
+    "  console.log(topic, data.asset, data.price);\n" +
+    "});";
+  function ago(epoch) {
+    var s = Math.max(0, Math.floor(Date.now() / 1000) - epoch);
+    return s < 60 ? s + "s ago" : Math.floor(s / 60) + "m ago";
+  }
+  function renderStatus(h) {
+    var fresh = h && (Date.now() / 1000 - h.updated_at) < 60;
+    statusEl.innerHTML = fresh
+      ? "<span class='on'>● ONLINE</span> — Quotex " + (h.quotex_connected ? "connected" : "connecting")
+        + ", markets with data: " + h.markets_with_data + "/" + h.markets_total
+        + ", updated " + ago(h.updated_at)
+      : "<span class='off'>● OFFLINE</span> — phone app is not providing data right now"
+        + (h ? " (last update " + ago(h.updated_at) + ")" : "");
+  }
+  function renderMarket(d) {
+    var el = cards[d.asset];
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "card";
+      cards[d.asset] = el;
+      grid.appendChild(el);
+    }
+    var last = d.candles && d.candles.length ? d.candles[d.candles.length - 1] : null;
+    el.innerHTML = "<h3>" + d.asset + " <span class='type'>" + String(d.type || "").toUpperCase() + "</span></h3>"
+      + "<div class='price'>" + d.price + "</div>"
+      + "<div class='meta'>candles: " + (d.candles ? d.candles.length : 0)
+      + (last ? " • running candle epoch " + last[0] : "")
+      + " • updated " + ago(d.updated_at) + "</div>";
+  }
+  var client = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+    clientId: "rejaul-link-page-" + Math.random().toString(16).slice(2, 10)
+  });
+  client.on("connect", function () { client.subscribe(base + "/+"); });
+  client.on("message", function (topic, payload) {
+    try {
+      var data = JSON.parse(payload.toString());
+      if (topic === base + "/status") renderStatus(data);
+      else if (data.asset) renderMarket(data);
+    } catch (e) { /* ignore empty retained clears */ }
+  });
+  client.on("error", function () {
+    statusEl.innerHTML = "<span class='off'>● Connection error</span> — retrying…";
+  });
+  setInterval(function () {
+    // re-render ages / offline state once a minute
+    if (window.__lastStatus) renderStatus(window.__lastStatus);
+  }, 30000);
+  var origRender = renderStatus;
+  renderStatus = function (h) { window.__lastStatus = h; origRender(h); };
+})();
+</script>
+</body>
+</html>
