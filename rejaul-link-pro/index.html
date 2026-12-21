@@ -3,850 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>REJAUL LINK PRO — Live Quotex Data</title>
+<title>REJAUL LINK PRO</title>
 <style>
-  :root{
-    --bg:#04081a; --bg2:#08102e; --glass:rgba(13,22,54,.66); --glass2:rgba(10,17,42,.82);
-    --line:rgba(0,229,255,.34); --line2:rgba(168,85,247,.42);
-    --text:#eaf4ff; --muted:#93a7cf; --cyan:#00e5ff; --purple:#a855f7; --pink:#ff3d9a;
-    --green:#00e676; --red:#ff3d71; --amber:#ffb300; --orange:#ff7a1a;
-  }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0; min-height:100vh; color:var(--text);
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    background:
-      radial-gradient(900px 480px at 12% -8%, rgba(0,229,255,.20), transparent 60%),
-      radial-gradient(820px 520px at 92% 0%, rgba(168,85,247,.24), transparent 62%),
-      radial-gradient(700px 600px at 50% 115%, rgba(255,61,154,.12), transparent 60%),
-      linear-gradient(180deg,var(--bg2),var(--bg) 55%);
-    background-attachment:fixed;
-  }
-  body::before{
-    content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
-    background:
-      linear-gradient(rgba(0,229,255,.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0,229,255,.05) 1px, transparent 1px);
-    background-size:44px 44px;
-    mask-image:linear-gradient(180deg,black,transparent 78%);
-    -webkit-mask-image:linear-gradient(180deg,black,transparent 78%);
-  }
-  .wrap{position:relative; max-width:1240px; margin:0 auto; padding:0 18px 34px}
-
-  /* ---------- hero ---------- */
-  header{padding:30px 2px 18px; display:flex; gap:18px; align-items:center; flex-wrap:wrap}
-  .logo{
-    width:66px; height:66px; flex:0 0 auto; display:grid; place-items:center;
-    font-size:34px; font-weight:900; font-style:italic; color:#fff;
-    border-radius:20px; transform:rotate(-4deg);
-    background:linear-gradient(145deg,rgba(0,229,255,.30),rgba(168,85,247,.38));
-    border:1.5px solid var(--line);
-    box-shadow:0 0 22px rgba(0,229,255,.35),0 0 44px rgba(168,85,247,.25),inset 0 0 18px rgba(255,255,255,.10);
-    text-shadow:0 0 14px var(--cyan);
-  }
-  h1{
-    margin:0; font-size:clamp(30px,6vw,48px); line-height:1.02; font-weight:900;
-    letter-spacing:.5px; text-transform:uppercase;
-  }
-  h1 .grad{
-    background:linear-gradient(92deg,var(--cyan),#7dd3fc 38%,var(--purple) 72%,var(--pink));
-    -webkit-background-clip:text; background-clip:text; color:transparent;
-    filter:drop-shadow(0 0 12px rgba(0,229,255,.35));
-  }
-  .sub{color:var(--muted); margin-top:7px; font-size:14.5px; max-width:760px; line-height:1.5}
-  .sub b{color:#cfe9ff}
-
-  /* ---------- status panel ---------- */
-  #statusPanel{
-    display:flex; align-items:center; gap:16px; flex-wrap:wrap;
-    padding:15px 18px; border-radius:18px;
-    background:var(--glass); border:1px solid var(--line);
-    box-shadow:0 0 0 1px rgba(168,85,247,.14),0 10px 34px rgba(0,0,0,.42),0 0 26px rgba(0,229,255,.10);
-    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
-  }
-  .pill{
-    display:inline-flex; align-items:center; gap:9px; padding:9px 16px 9px 13px;
-    border-radius:999px; font-weight:900; letter-spacing:1.4px; font-size:14px;
-    border:1.5px solid; white-space:nowrap; text-transform:uppercase;
-  }
-  .pill .dot{width:11px; height:11px; border-radius:50%; background:currentColor; flex:0 0 auto}
-  .pill.connected{color:var(--green); border-color:rgba(0,230,118,.65); background:rgba(0,230,118,.10);
-    box-shadow:0 0 18px rgba(0,230,118,.35),inset 0 0 12px rgba(0,230,118,.12)}
-  .pill.connected .dot{animation:pulse 1.5s ease-in-out infinite}
-  .pill.connecting{color:var(--amber); border-color:rgba(255,179,0,.6); background:rgba(255,179,0,.09);
-    box-shadow:0 0 16px rgba(255,179,0,.28)}
-  .pill.connecting .dot{animation:pulse .65s ease-in-out infinite}
-  .pill.stale{color:var(--orange); border-color:rgba(255,122,26,.62); background:rgba(255,122,26,.09);
-    box-shadow:0 0 16px rgba(255,122,26,.26)}
-  .pill.offline{color:var(--red); border-color:rgba(255,61,113,.62); background:rgba(255,61,113,.09);
-    box-shadow:0 0 16px rgba(255,61,113,.26)}
-  @keyframes pulse{
-    0%,100%{transform:scale(1); box-shadow:0 0 0 0 currentColor; opacity:1}
-    50%{transform:scale(1.22); box-shadow:0 0 0 6px transparent; opacity:.72}
-  }
-  #statusDetail{color:#c6d8f5; font-size:14px; line-height:1.5; flex:1 1 280px}
-  #lastData{
-    font-weight:800; font-size:13.5px; color:var(--cyan); white-space:nowrap;
-    padding:8px 13px; border-radius:12px; border:1px solid rgba(0,229,255,.30);
-    background:rgba(0,229,255,.07); font-variant-numeric:tabular-nums;
-  }
-
-  /* ---------- controls ---------- */
-  .controls{
-    display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:18px 0 6px;
-  }
-  .search{
-    flex:1 1 220px; display:flex; align-items:center; gap:9px; padding:0 15px;
-    border-radius:14px; background:var(--glass); border:1px solid var(--line);
-    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-  }
-  .search:focus-within{border-color:var(--cyan); box-shadow:0 0 16px rgba(0,229,255,.30)}
-  .search svg{flex:0 0 auto; opacity:.75}
-  .search input{
-    flex:1; min-width:0; padding:13px 0; border:0; outline:0; background:transparent;
-    color:var(--text); font-size:15px; font-weight:600;
-  }
-  .search input::placeholder{color:#7186ad}
-  .tabs{display:flex; gap:6px; padding:5px; border-radius:14px; background:var(--glass);
-    border:1px solid var(--line2); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px)}
-  .tabs button{
-    border:0; cursor:pointer; padding:9px 18px; border-radius:10px; background:transparent;
-    color:var(--muted); font-weight:900; letter-spacing:1px; font-size:13px; font-family:inherit;
-  }
-  .tabs button.active{
-    color:#04101f; background:linear-gradient(92deg,var(--cyan),var(--purple));
-    box-shadow:0 0 16px rgba(0,229,255,.45);
-  }
-  select{
-    padding:12px 13px; border-radius:14px; background:var(--glass2); color:var(--text);
-    border:1px solid var(--line); font-weight:700; font-size:14px; font-family:inherit; outline:0;
-  }
-  #count{color:var(--muted); font-size:13px; font-weight:700; white-space:nowrap}
-
-  /* ---------- market cards ---------- */
-  #grid{
-    display:grid; grid-template-columns:repeat(auto-fill,minmax(258px,1fr));
-    gap:14px; padding:14px 0 8px;
-  }
-  .card{
-    position:relative; overflow:hidden; border-radius:18px; padding:16px 16px 13px;
-    background:linear-gradient(165deg,rgba(20,32,74,.78),rgba(8,14,38,.86));
-    border:1px solid var(--line);
-    box-shadow:0 10px 28px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.07);
-    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-    transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease,opacity .3s ease;
-  }
-  .card::before{
-    content:""; position:absolute; top:0; left:0; right:0; height:3px;
-    background:linear-gradient(90deg,var(--cyan),var(--purple),var(--pink));
-    opacity:.85;
-  }
-  .card:hover{transform:translateY(-3px); border-color:rgba(0,229,255,.7);
-    box-shadow:0 16px 36px rgba(0,0,0,.48),0 0 22px rgba(0,229,255,.22)}
-  .card.stale{opacity:.62}
-  .card .top{display:flex; align-items:center; gap:9px; flex-wrap:wrap}
-  .card h3{margin:0; font-size:18px; font-weight:900; letter-spacing:.4px}
-  .type{
-    font-size:10.5px; font-weight:900; letter-spacing:1.3px; padding:4px 9px;
-    border-radius:999px; border:1.2px solid;
-  }
-  .type.real{color:var(--cyan); border-color:rgba(0,229,255,.6); background:rgba(0,229,255,.09)}
-  .type.otc{color:#d8b4fe; border-color:rgba(168,85,247,.65); background:rgba(168,85,247,.13)}
-  .saved{
-    font-size:10px; font-weight:800; letter-spacing:1px; padding:4px 8px; border-radius:999px;
-    color:var(--amber); border:1px dashed rgba(255,179,0,.55); background:rgba(255,179,0,.07);
-  }
-  .price{
-    font-size:31px; font-weight:900; margin:9px 0 2px; letter-spacing:.3px;
-    font-variant-numeric:tabular-nums; text-shadow:0 0 16px rgba(0,229,255,.28);
-  }
-  .price.up{color:#b9ffd9}.price.down{color:#ffc4d4}
-  canvas.strip{
-    display:block; width:100%; height:56px; margin:8px 0 10px; border-radius:11px;
-    background:rgba(3,7,22,.55); border:1px solid rgba(0,229,255,.14);
-  }
-  .meta{color:var(--muted); font-size:12.5px; line-height:1.65; font-variant-numeric:tabular-nums}
-  .meta b{color:#c6d8f5}
-  .meta .age{color:var(--cyan); font-weight:800}
-  .card.stale .meta .age{color:var(--orange)}
-
-  #empty{
-    margin:16px 0; padding:34px 20px; text-align:center; border-radius:18px;
-    border:1.5px dashed rgba(0,229,255,.35); background:var(--glass); color:var(--muted);
-    font-size:15px; line-height:1.65;
-  }
-  #empty b{color:var(--text); font-size:17px}
-  .hidden{display:none !important}
-
-  /* ---------- integration ---------- */
-  details{
-    margin:22px 0 0; border-radius:18px; padding:18px 20px;
-    background:var(--glass); border:1px solid var(--line2);
-    box-shadow:0 10px 30px rgba(0,0,0,.38),0 0 22px rgba(168,85,247,.10);
-    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
-  }
-  summary{cursor:pointer; font-size:17px; font-weight:900; letter-spacing:.3px}
-  summary::marker{color:var(--cyan)}
-  details p{color:#bccfee; font-size:14px; line-height:1.65}
-  details h4{margin:18px 0 8px; font-size:14px; letter-spacing:1px; text-transform:uppercase; color:var(--cyan)}
-  code{color:#8ff3ff; background:rgba(0,229,255,.08); padding:1.5px 6px; border-radius:6px;
-    font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.8px; word-break:break-all}
-  pre{
-    overflow:auto; background:rgba(2,5,17,.82); border:1px solid rgba(0,229,255,.18);
-    border-radius:13px; padding:15px; font-size:12.8px; line-height:1.6; color:#d7ecff;
-    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
-  }
-  .note{
-    border-left:3.5px solid var(--amber); background:rgba(255,179,0,.07);
-    padding:11px 15px; border-radius:0 12px 12px 0;
-  }
-  footer{margin-top:24px; text-align:center; color:#64769c; font-size:12.5px; line-height:1.6}
-  footer b{color:#9adbe8}
-
-  @media (max-width:620px){
-    header{padding-top:22px}
-    .logo{width:54px; height:54px; font-size:28px; border-radius:16px}
-    #grid{grid-template-columns:1fr}
-    .controls{gap:9px}
-    .tabs{flex:1 1 auto}.tabs button{flex:1}
-    select{flex:1 1 auto}
-    #lastData{white-space:normal}
-  }
-  @media (prefers-reduced-motion:reduce){
-    .pill .dot{animation:none}
-    .card{transition:none}
-  }
+  body{background:#0b0b0b;color:#d6d6d6;margin:0;padding:14px;
+    font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+  pre{margin:0;white-space:pre-wrap;word-break:break-all}
 </style>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="logo" aria-hidden="true">R</div>
-    <div>
-      <h1>REJAUL <span class="grad">LINK PRO</span></h1>
-      <div class="sub">Live Quotex candle data — <b>Real + OTC</b>, one link for all markets.
-        Data flows while the REJAUL LINK PRO app is online on the phone.</div>
-    </div>
-  </header>
-
-  <div id="statusPanel">
-    <span id="statusPill" class="pill connecting"><span class="dot"></span><span id="statusLabel">CONNECTING</span></span>
-    <span id="statusDetail">Connecting to the data stream…</span>
-    <span id="lastData">No data yet</span>
-  </div>
-
-  <div class="controls" id="controls">
-    <label class="search">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-      <input id="search" type="search" placeholder="Search market — e.g. EURUSD, gold, XAUUSD_otc" autocomplete="off">
-    </label>
-    <div class="tabs" role="tablist" aria-label="Market type filter">
-      <button type="button" data-filter="all" class="active">ALL</button>
-      <button type="button" data-filter="real">REAL</button>
-      <button type="button" data-filter="otc">OTC</button>
-    </div>
-    <select id="sort" aria-label="Sort markets">
-      <option value="type" selected>Sort: Real → OTC, A–Z</option>
-      <option value="name">Sort: Name A–Z</option>
-      <option value="fresh">Sort: Freshest first</option>
-    </select>
-    <span id="count"></span>
-  </div>
-
-  <div id="empty" class="hidden"></div>
-  <div id="grid"></div>
-
-  <details id="integration" open>
-    <summary>Bot / AI integration — how to connect your bot to this data</summary>
-    <p>Transport: <b>MQTT</b>. Broker <code>broker.emqx.io</code>, TLS port <code>8883</code>,
-       or WebSocket <code>wss://broker.emqx.io:8084/mqtt</code>. No username/password.</p>
-    <p>Subscribe topic: <code id="topicPattern"></code> — one live message per market, plus a
-       heartbeat on the status topic. The app publishes every few seconds while it is online.</p>
-    <p>Heartbeat: <code id="statusTopic"></code> →
-       <code>{"online":true,"quotex_connected":true,"markets_with_data":52,"markets_total":52,"updated_at":&lt;epoch&gt;}</code></p>
-    <p>Market payload:
-       <code>{"asset":"EURUSD_otc","type":"otc"|"real","price":1.08472,"candle_time":&lt;epoch seconds, running candle START&gt;,"data_at":&lt;epoch ms, published at&gt;,"last_tick_at":&lt;epoch ms&gt;,"updated_at":&lt;epoch&gt;,"candles":[[epoch,open,close,high,low],...]}</code>
-       Candle row order is <b>[epoch, open, close, high, low]</b>, 1-minute candles,
-       oldest first, last row is the running candle. <code>candle_time</code> is that running candle's start time (closes at <code>candle_time+60</code>).</p>
-    <p>Assets: 26 OTC (<code>EURUSD_otc</code>, <code>GBPUSD_otc</code>, <code>XAUUSD_otc</code>, …)
-       and 26 Real (<code>EURUSD</code>, <code>GBPUSD</code>, <code>XAUUSD</code>, …) — same link.</p>
-    <h4>Python (paho-mqtt)</h4>
-    <pre id="pyExample"></pre>
-    <h4>JavaScript (mqtt)</h4>
-    <pre id="jsExample"></pre>
-    <p class="note"><b>Honest timing note:</b> this is a public broker with no retained messages,
-       so the first data after opening the page (or after your bot subscribes) may take a few
-       seconds to arrive — that is normal. Always check <code>updated_at</code> freshness and the
-       heartbeat <code>online</code> flag before using any data: if the phone app is offline or
-       Quotex is disconnected, messages stop and old data must not be treated as live.
-       Keep this link id secret — anyone who has it can read the data.</p>
-  </details>
-
-  <footer><b>REJAUL LINK PRO</b> · Data is shown exactly as received from the phone app, with its real age.
-    Nothing here is presented as live unless a fresh heartbeat confirms it.</footer>
-</div>
-
+<pre id="out">// REJAUL LINK PRO
+// loading...</pre>
 <script>
 (function () {
   "use strict";
-
-  var loadTime = Date.now();
+  var out = document.getElementById("out");
   var id = new URLSearchParams(location.search).get("id") || "";
-
-  var pillEl = document.getElementById("statusPill");
-  var labelEl = document.getElementById("statusLabel");
-  var detailEl = document.getElementById("statusDetail");
-  var lastDataEl = document.getElementById("lastData");
-  var grid = document.getElementById("grid");
-  var emptyEl = document.getElementById("empty");
-  var countEl = document.getElementById("count");
-  var searchEl = document.getElementById("search");
-  var sortEl = document.getElementById("sort");
-  var controlsEl = document.getElementById("controls");
-  var integrationEl = document.getElementById("integration");
-
-  function setPill(state, label) {
-    if (pillEl.dataset.state !== state) {
-      pillEl.dataset.state = state;
-      pillEl.className = "pill " + state;
-    }
-    if (labelEl.textContent !== label) labelEl.textContent = label;
-  }
-
-  /* ---------- invalid link ---------- */
   if (!/^[a-f0-9]{32,}$/.test(id)) {
-    setPill("offline", "INVALID LINK");
-    detailEl.textContent = "This page needs a valid REJAUL LINK PRO data link (?id=…). " +
-      "Open the exact link generated inside the app.";
-    lastDataEl.textContent = "No data";
-    controlsEl.classList.add("hidden");
-    integrationEl.classList.add("hidden");
-    emptyEl.classList.remove("hidden");
-    emptyEl.innerHTML = "<b>Invalid link</b><br>Copy the full data link from the REJAUL LINK PRO app and open it again.";
+    out.textContent = "// REJAUL LINK PRO\n// invalid link: ?id=<linkId> missing";
     return;
   }
-
   var base = "rejaul/linkpro/" + id;
-  var CACHE_KEY = "rejaul-linkpro-cache-v1:" + id;
-  var CLIENT_KEY = "rejaul-linkpro-client:" + id;
+  var state = "connecting";
+  var messages = 0;
+  var lastAt = 0;
+  var latest = {};   // topic suffix -> parsed payload (or raw string)
+  var renderTimer = null;
 
-  /* ---------- integration examples (actual id substituted) ---------- */
-  document.getElementById("topicPattern").textContent = base + "/+";
-  document.getElementById("statusTopic").textContent = base + "/status";
-  document.getElementById("pyExample").textContent =
-    "import json, ssl, time\n" +
-    "import paho.mqtt.client as mqtt\n\n" +
-    "def on_message(client, userdata, msg):\n" +
-    "    data = json.loads(msg.payload)\n" +
-    "    age = time.time() - data.get('updated_at', 0)\n" +
-    "    if age > 15:\n" +
-    "        return  # stale: phone app offline, do not use as live\n" +
-    "    print(msg.topic, data.get('asset'), data.get('price'), 'age', round(age), 's')\n\n" +
-    "c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)\n" +
-    "c.tls_set(cert_reqs=ssl.CERT_REQUIRED)\n" +
-    "c.on_message = on_message\n" +
-    "c.connect('broker.emqx.io', 8883)\n" +
-    "c.subscribe('" + base + "/+')\n" +
-    "c.loop_forever()";
-  document.getElementById("jsExample").textContent =
-    "const mqtt = require('mqtt');\n" +
-    "const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {\n" +
-    "  reconnectPeriod: 1500,\n" +
-    "});\n" +
-    "client.on('connect', () => client.subscribe('" + base + "/+'));\n" +
-    "client.on('message', (topic, payload) => {\n" +
-    "  const data = JSON.parse(payload.toString());\n" +
-    "  const age = Date.now() / 1000 - (data.updated_at || 0);\n" +
-    "  if (age > 15) return; // stale: phone app offline, do not use as live\n" +
-    "  console.log(topic, data.asset, data.price, 'age', Math.round(age) + 's');\n" +
-    "});";
-
-  /* ---------- state ---------- */
-  var markets = new Map();       // asset -> payload (may carry _cached flag)
-  var cards = new Map();         // asset -> {el, refs...}
-  var statusData = null;         // last heartbeat payload
-  var lastDataEpoch = 0;         // newest updated_at seen (status or market)
-  var mqttConnected = false;
-  var connectedAt = 0;
-  var lastDisconnectAt = 0;
-  var filter = "all";
-  var query = "";
-  var sortMode = "type";
-
-  /* ---------- helpers ---------- */
-  function nowSec() { return Date.now() / 1000; }
-
-  function formatAge(epoch) {
-    if (!epoch || !isFinite(epoch)) return "unknown age";
-    var s = Math.max(0, Math.floor(nowSec() - epoch));
-    if (s < 60) return s + "s ago";
-    if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60) + "s ago";
-    if (s < 86400) return Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m ago";
-    return Math.floor(s / 86400) + "d " + Math.floor((s % 86400) / 3600) + "h ago";
-  }
-
-  function formatClock(epoch) {
-    var d = new Date(epoch * 1000);
-    try {
-      return d.toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    } catch (e) {
-      return d.toTimeString().slice(0, 8);
-    }
-  }
-
-  function formatPrice(p) {
-    if (typeof p !== "number" || !isFinite(p)) return "—";
-    var dec = Math.abs(p) >= 1000 ? 2 : Math.abs(p) >= 100 ? 3 : 5;
-    return p.toFixed(dec);
-  }
-
-  function typeOf(d) {
-    var t = String(d.type || "").toLowerCase();
-    if (t === "real" || t === "otc") return t;
-    return /_otc$/i.test(d.asset || "") ? "otc" : "real";
-  }
-
-  /* ---------- cache (localStorage, keyed by link id) ---------- */
-  function loadCache() {
-    try {
-      var raw = localStorage.getItem(CACHE_KEY);
-      if (!raw) return false;
-      var cache = JSON.parse(raw);
-      if (!cache || typeof cache !== "object") return false;
-      var any = false;
-      if (cache.status && typeof cache.status === "object") {
-        statusData = cache.status;
-        if (statusData.updated_at > lastDataEpoch) lastDataEpoch = statusData.updated_at;
-        any = true;
-      }
-      if (cache.markets && typeof cache.markets === "object") {
-        Object.keys(cache.markets).forEach(function (asset) {
-          var d = cache.markets[asset];
-          if (d && typeof d === "object" && d.asset === asset) {
-            d._cached = true;
-            markets.set(asset, d);
-            if (d.updated_at > lastDataEpoch) lastDataEpoch = d.updated_at;
-            any = true;
-          }
-        });
-      }
-      return any;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  var saveTimer = null;
-  function scheduleSave() {
-    if (saveTimer) return;
-    saveTimer = setTimeout(function () { saveTimer = null; saveCache(); }, 1500);
-  }
-
-  function saveCache() {
-    // Trim candles to the last 60 per market so 52 markets fit localStorage;
-    // the true candle count is kept separately and restored on load.
-    function build(trimTo) {
-      var out = { savedAt: Math.floor(nowSec()), status: statusData, markets: {} };
-      markets.forEach(function (d, asset) {
-        var copy = {};
-        Object.keys(d).forEach(function (k) { if (k !== "_cached" && k !== "candles") copy[k] = d[k]; });
-        var candles = Array.isArray(d.candles) ? d.candles : [];
-        copy.candleCount = typeof d.candleCount === "number" ? d.candleCount : candles.length;
-        copy.candles = candles.slice(-trimTo);
-        out.markets[asset] = copy;
-      });
-      return JSON.stringify(out);
-    }
-    try {
-      localStorage.setItem(CACHE_KEY, build(60));
-    } catch (e) {
-      try { localStorage.setItem(CACHE_KEY, build(30)); } catch (e2) { /* storage full/blocked: live view still works */ }
-    }
-  }
-
-  /* ---------- market cards ---------- */
-  function createCard(asset) {
-    var el = document.createElement("article");
-    el.className = "card";
-
-    var top = document.createElement("div"); top.className = "top";
-    var h = document.createElement("h3"); h.textContent = asset;
-    var type = document.createElement("span"); type.className = "type";
-    var saved = document.createElement("span"); saved.className = "saved"; saved.textContent = "SAVED";
-    saved.title = "Last saved data from this browser — live update pending";
-    top.appendChild(h); top.appendChild(type); top.appendChild(saved);
-
-    var price = document.createElement("div"); price.className = "price";
-    var canvas = document.createElement("canvas"); canvas.className = "strip";
-    canvas.setAttribute("aria-hidden", "true");
-
-    var meta = document.createElement("div"); meta.className = "meta";
-    var line1 = document.createElement("div");
-    var line2 = document.createElement("div");
-    meta.appendChild(line1); meta.appendChild(line2);
-
-    el.appendChild(top); el.appendChild(price); el.appendChild(canvas); el.appendChild(meta);
-    var card = { el: el, type: type, saved: saved, price: price, canvas: canvas, line1: line1, line2: line2 };
-    cards.set(asset, card);
-    return card;
-  }
-
-  function drawCandles(card, candles) {
-    var canvas = card.canvas;
-    var rows = (Array.isArray(candles) ? candles : []).filter(function (r) {
-      return Array.isArray(r) && r.length >= 5 && isFinite(r[1]) && isFinite(r[2]) && isFinite(r[3]) && isFinite(r[4]);
-    }).slice(-30);
-    var w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return; // hidden by filter; redrawn when shown again
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-    }
-    var ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    if (!rows.length) {
-      ctx.fillStyle = "rgba(147,167,207,.8)";
-      ctx.font = "11px system-ui,sans-serif";
-      ctx.fillText("no candle history yet", 10, h / 2 + 4);
-      return;
-    }
-    var min = Infinity, max = -Infinity;
-    rows.forEach(function (r) { // row = [epoch, open, close, high, low]
-      if (r[4] < min) min = r[4];
-      if (r[3] > max) max = r[3];
+  function render() {
+    renderTimer = null;
+    var lines = [
+      "// REJAUL LINK PRO",
+      "// broker: wss://broker.emqx.io:8084/mqtt",
+      "// subscribe: " + base + "/+",
+      "// mqtt: " + state + "  messages: " + messages +
+        (lastAt ? "  last: " + new Date(lastAt).toISOString() : ""),
+      "// candles: [[epoch,open,close,high,low],...] oldest first, last = running"
+    ];
+    var keys = Object.keys(latest).sort(function (a, b) {
+      if (a === "status") return -1;
+      if (b === "status") return 1;
+      return a < b ? -1 : 1;
     });
-    if (max <= min) { max = min + Math.abs(min || 1) * 0.0001; }
-    var pad = (max - min) * 0.12;
-    max += pad; min -= pad;
-    function y(v) { return h - 4 - ((v - min) / (max - min)) * (h - 8); }
-
-    // last-close guide line
-    var lastClose = rows[rows.length - 1][2];
-    ctx.strokeStyle = "rgba(0,229,255,.35)";
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath(); ctx.moveTo(0, y(lastClose)); ctx.lineTo(w, y(lastClose)); ctx.stroke();
-    ctx.setLineDash([]);
-
-    var slot = w / rows.length;
-    var bodyW = Math.max(2, Math.min(9, slot * 0.62));
-    rows.forEach(function (r, i) {
-      var open = r[1], close = r[2], high = r[3], low = r[4];
-      var up = close >= open;
-      var color = up ? "#00e676" : "#ff3d71";
-      var cx = slot * i + slot / 2;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(cx, y(high)); ctx.lineTo(cx, y(low)); ctx.stroke();
-      var topY = y(Math.max(open, close));
-      var botY = y(Math.min(open, close));
-      ctx.fillStyle = color;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 5;
-      ctx.fillRect(cx - bodyW / 2, topY, bodyW, Math.max(1.6, botY - topY));
-      ctx.shadowBlur = 0;
+    if (!keys.length) lines.push("// waiting for data...");
+    keys.forEach(function (k) {
+      lines.push("// " + base + "/" + k);
+      lines.push(typeof latest[k] === "string"
+        ? latest[k] : JSON.stringify(latest[k]));
     });
+    out.textContent = lines.join("\n");
   }
-
-  function updateCard(d) {
-    var card = cards.get(d.asset) || createCard(d.asset);
-    var t = typeOf(d);
-    card.type.textContent = t.toUpperCase();
-    card.type.className = "type " + t;
-    card.saved.classList.toggle("hidden", !d._cached);
-    card.price.textContent = formatPrice(d.price);
-
-    var candles = Array.isArray(d.candles) ? d.candles : [];
-    var last = candles.length ? candles[candles.length - 1] : null;
-    var prev = candles.length > 1 ? candles[candles.length - 2] : null;
-    card.price.className = "price" + (last && prev ? (last[2] >= prev[2] ? " up" : " down") : "");
-
-    var count = typeof d.candleCount === "number" ? d.candleCount : candles.length;
-    card.line1.innerHTML = "";
-    var b1 = document.createElement("b"); b1.textContent = count + " candles";
-    card.line1.appendChild(b1);
-    var candleTime = (typeof d.candle_time === "number" && isFinite(d.candle_time))
-      ? d.candle_time : (last ? last[0] : null);
-    card.line1.appendChild(document.createTextNode(
-      candleTime ? " · candle time " + formatClock(candleTime) + " (Dhaka)"
-                 : " · no running candle yet"));
-
-    updateCardAge(d, card);
-    drawCandles(card, candles);
-    return card;
+  function scheduleRender() {
+    if (renderTimer || document.visibilityState !== "visible") return;
+    renderTimer = setTimeout(render, 500);
   }
-
-  function updateCardAge(d, card) {
-    card = card || cards.get(d.asset);
-    if (!card) return;
-    var ageSec = d.updated_at ? nowSec() - d.updated_at : Infinity;
-    card.el.classList.toggle("stale", ageSec > 30);
-    card.line2.innerHTML = "";
-    var age = document.createElement("span"); age.className = "age";
-    age.textContent = "Data " + formatAge(d.updated_at);
-    card.line2.appendChild(age);
-    var candles = Array.isArray(d.candles) ? d.candles : [];
-    var last = candles.length ? candles[candles.length - 1] : null;
-    var ct = (typeof d.candle_time === "number" && isFinite(d.candle_time))
-      ? d.candle_time : (last ? last[0] : null);
-    if (ct && isFinite(ct)) {
-      var into = Math.floor(nowSec() - ct);
-      if (into >= 0 && into < 60) {
-        card.line2.appendChild(document.createTextNode(
-          " · candle " + into + "s in, closes in " + (60 - into) + "s"));
-      }
-    }
-    if (d._cached) card.line2.appendChild(document.createTextNode(" · saved copy, awaiting live"));
-  }
-
-  function matches(d) {
-    if (filter !== "all" && typeOf(d) !== filter) return false;
-    if (query && d.asset.toLowerCase().indexOf(query) === -1) return false;
-    return true;
-  }
-
-  function sortedAssets() {
-    var list = Array.from(markets.values());
-    list.sort(function (a, b) {
-      if (sortMode === "fresh") return (b.updated_at || 0) - (a.updated_at || 0) || a.asset.localeCompare(b.asset);
-      if (sortMode === "type") {
-        var ta = typeOf(a) === "real" ? 0 : 1, tb = typeOf(b) === "real" ? 0 : 1;
-        if (ta !== tb) return ta - tb;
-      }
-      return a.asset.localeCompare(b.asset);
-    });
-    return list;
-  }
-
-  function applyLayout() {
-    var list = sortedAssets();
-    var shown = 0;
-    list.forEach(function (d) {
-      var card = cards.get(d.asset) || updateCard(d);
-      var show = matches(d);
-      card.el.classList.toggle("hidden", !show);
-      if (show) shown++;
-      grid.appendChild(card.el); // re-append in sorted order
-    });
-    countEl.textContent = markets.size
-      ? shown + " of " + markets.size + " markets"
-      : "";
-    if (!markets.size) {
-      emptyEl.classList.remove("hidden");
-      emptyEl.innerHTML = "<b>Waiting for first data…</b><br>" +
-        "The first messages may take a few seconds after opening (public broker, no retained messages). " +
-        "Make sure the REJAUL LINK PRO app is online on the phone with Quotex connected.";
-    } else if (!shown) {
-      emptyEl.classList.remove("hidden");
-      emptyEl.innerHTML = "<b>No market matches</b><br>Try a different search or filter tab.";
-    } else {
-      emptyEl.classList.add("hidden");
-    }
-    // Canvases that were hidden have no width; redraw the visible ones.
-    requestAnimationFrame(function () {
-      list.forEach(function (d) {
-        if (matches(d)) {
-          var card = cards.get(d.asset);
-          if (card) drawCandles(card, d.candles);
-        }
-      });
-    });
-  }
-
-  /* ---------- status pill (honest: live only on fresh heartbeat) ---------- */
-  function updateStatus() {
-    var now = Date.now();
-    var hbAge = statusData && statusData.updated_at ? nowSec() - statusData.updated_at : Infinity;
-    var state, label, detail;
-
-    if (statusData && statusData.online === false && hbAge < 15) {
-      state = "offline"; label = "OFFLINE";
-      detail = "The phone app reported itself offline " + formatAge(statusData.updated_at) + ".";
-    } else if (mqttConnected && statusData && hbAge < 15) {
-      state = "connected"; label = "CONNECTED";
-      detail = "Phone app online · Quotex " + (statusData.quotex_connected ? "connected" : "connecting…") +
-        (typeof statusData.markets_with_data === "number"
-          ? " · markets with data: " + statusData.markets_with_data +
-            (typeof statusData.markets_total === "number" ? "/" + statusData.markets_total : "")
-          : "") +
-        " · heartbeat " + formatAge(statusData.updated_at) + ".";
-    } else if (statusData && hbAge >= 15) {
-      state = hbAge < 60 ? "stale" : "offline";
-      label = hbAge < 60 ? "STALE" : "OFFLINE";
-      detail = "No fresh heartbeat — last one " + formatAge(statusData.updated_at) +
-        ". The phone app may be offline or Quotex disconnected; shown data is the last received, not live." +
-        (mqttConnected ? " Stream connection is up and listening." : " Reconnecting to the stream…");
-    } else if (!mqttConnected && now - Math.max(loadTime, lastDisconnectAt) < 10000) {
-      state = "connecting"; label = "CONNECTING";
-      detail = markets.size
-        ? "Showing last saved data below while the live stream connects…"
-        : "Connecting to the live stream… first data may take a few seconds.";
-    } else if (mqttConnected && !statusData && now - connectedAt < 12000) {
-      state = "connecting"; label = "CONNECTING";
-      detail = "Stream connected — waiting for the phone app's first heartbeat (a few seconds is normal)…";
-    } else if (!statusData) {
-      state = "offline"; label = "OFFLINE";
-      detail = mqttConnected
-        ? "Stream is connected but no heartbeat from the phone app yet — check the app is online with Quotex connected."
-        : "Cannot reach the data stream right now — retrying automatically. Check your internet connection.";
-    } else {
-      state = "connecting"; label = "CONNECTING";
-      detail = "Reconnecting to the live stream…";
-    }
-
-    setPill(state, label);
-    if (detailEl.textContent !== detail) detailEl.textContent = detail;
-    lastDataEl.textContent = lastDataEpoch
-      ? "Last data " + formatAge(lastDataEpoch)
-      : "No data yet";
-  }
-
-  function tick() {
-    updateStatus();
-    markets.forEach(function (d) { updateCardAge(d); });
-  }
-
-  /* ---------- controls ---------- */
-  searchEl.addEventListener("input", function () {
-    query = searchEl.value.trim().toLowerCase();
-    applyLayout();
-  });
-  document.querySelectorAll(".tabs button").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      document.querySelectorAll(".tabs button").forEach(function (b) { b.classList.remove("active"); });
-      btn.classList.add("active");
-      filter = btn.dataset.filter;
-      applyLayout();
-    });
-  });
-  sortEl.addEventListener("change", function () {
-    sortMode = sortEl.value;
-    applyLayout();
-  });
-  var resizeTimer = null;
-  window.addEventListener("resize", function () {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () {
-      markets.forEach(function (d) {
-        var card = cards.get(d.asset);
-        if (card && matches(d)) drawCandles(card, d.candles);
-      });
-    }, 180);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") scheduleRender();
   });
 
-  /* ---------- instant render from cache, then live replaces it ---------- */
-  var hadCache = loadCache();
-  markets.forEach(function (d) { updateCard(d); });
-  applyLayout();
-  updateStatus();
-  if (hadCache) {
-    detailEl.textContent = "Showing last saved data (last data " + formatAge(lastDataEpoch) +
-      ") while the live stream connects…";
-  }
-  setInterval(tick, 1000);
-
-  /* ---------- MQTT: instant connect, short reconnect backoff ---------- */
   if (typeof mqtt === "undefined") {
-    setPill("offline", "OFFLINE");
-    detailEl.textContent = "The MQTT library failed to load — check your internet connection and reload the page." +
-      (markets.size ? " Last saved data is shown below with its real age." : "");
+    state = "error: mqtt library failed to load";
+    render();
     return;
   }
-
-  // Stable-ish client id per link: same across reloads of this tab (sessionStorage),
-  // distinct between tabs so two open tabs do not kick each other off the broker.
-  var suffix = "";
-  try {
-    suffix = sessionStorage.getItem(CLIENT_KEY) || "";
-    if (!suffix) {
-      suffix = Math.random().toString(16).slice(2, 10);
-      sessionStorage.setItem(CLIENT_KEY, suffix);
-    }
-  } catch (e) {
-    suffix = Math.random().toString(16).slice(2, 10);
-  }
-
-  var backoff = 1000;
   var client = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
-    clientId: "rejaul-linkpro-page-" + id.slice(0, 12) + "-" + suffix,
-    clean: false,
-    reconnectPeriod: backoff,   // short retry; grows to a 2000ms cap below
+    clientId: "rejaul-linkpro-page-" +
+      Math.random().toString(16).slice(2, 14),
+    clean: true,
+    reconnectPeriod: 1500,
     connectTimeout: 5000,
     keepalive: 20,
     resubscribe: true
   });
-
   client.on("connect", function () {
-    mqttConnected = true;
-    connectedAt = Date.now();
-    backoff = 1000;
-    client.options.reconnectPeriod = backoff;
+    state = "connected";
     client.subscribe(base + "/+");
-    updateStatus();
+    scheduleRender();
   });
-  client.on("reconnect", function () {
-    backoff = Math.min(2000, Math.round(backoff * 1.5));
-    client.options.reconnectPeriod = backoff;
-    updateStatus();
+  client.on("reconnect", function () { state = "reconnecting"; scheduleRender(); });
+  client.on("close", function () { state = "closed"; scheduleRender(); });
+  client.on("offline", function () { state = "offline"; scheduleRender(); });
+  client.on("error", function (e) {
+    state = "error: " + (e && e.message ? e.message : e);
+    scheduleRender();
   });
-  function onDown() {
-    if (mqttConnected) lastDisconnectAt = Date.now();
-    mqttConnected = false;
-    updateStatus();
-  }
-  client.on("close", onDown);
-  client.on("offline", onDown);
-  client.on("error", function () { updateStatus(); });
-
   client.on("message", function (topic, payload) {
-    var data;
-    try {
-      data = JSON.parse(payload.toString());
-    } catch (e) {
-      return; // ignore empty retained clears / malformed payloads
-    }
-    if (!data || typeof data !== "object") return;
-
-    if (topic === base + "/status") {
-      statusData = data;
-      if (data.updated_at > lastDataEpoch) lastDataEpoch = data.updated_at;
-      updateStatus();
-      scheduleSave();
-      return;
-    }
-    if (typeof data.asset !== "string" || !data.asset) return;
-    if (typeof data.updated_at !== "number" || !isFinite(data.updated_at)) {
-      data.updated_at = Math.floor(nowSec());
-    }
-    data._cached = false;
-    data.candleCount = Array.isArray(data.candles) ? data.candles.length : 0;
-    var isNew = !markets.has(data.asset);
-    markets.set(data.asset, data);
-    if (data.updated_at > lastDataEpoch) lastDataEpoch = data.updated_at;
-    updateCard(data);
-    if (isNew) applyLayout();
-    else if (!matches(data)) cards.get(data.asset).el.classList.add("hidden");
-    updateStatus();
-    scheduleSave();
+    var text = payload.toString();
+    if (!text) return;
+    var key = topic.slice(base.length + 1);
+    try { latest[key] = JSON.parse(text); }
+    catch (e) { latest[key] = text; }
+    messages++;
+    lastAt = Date.now();
+    scheduleRender();
   });
-
-  // Coming back to the tab / regaining network: nudge an immediate reconnect
-  // instead of waiting out the retry timer.
-  function nudgeReconnect() {
-    if (client && !client.connected && !client.reconnecting) {
-      try { client.reconnect(); } catch (e) { /* auto-reconnect will handle it */ }
-    }
-    updateStatus();
-  }
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") nudgeReconnect();
-    else saveCache();
-  });
-  window.addEventListener("online", nudgeReconnect);
-  window.addEventListener("pagehide", saveCache);
+  render();
 })();
 </script>
 </body>
