@@ -445,8 +445,7 @@ function sanitizeNewsBody(body) {
 }
 
 async function handleNewsAnalysis(request, env) {
-  const user = await requireUser(request, env);
-  if (user.error) return json(request, { error: user.error }, user.status);
+  // News Signal is free for everyone (no Gmail/payment) — rate-limited instead.
   let body;
   try { body = await readJson(request, 120000); } catch { return json(request, { error: "bad_json" }, 400); }
   const { events, bias, signal } = sanitizeNewsBody(body);
