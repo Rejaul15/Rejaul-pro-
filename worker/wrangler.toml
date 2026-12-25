@@ -1,0 +1,15 @@
+name = "rejaul-ai-api"
+main = "index.js"
+compatibility_date = "2025-04-01"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "rejaul-ai"
+ADMIN_EMAIL = "qytewu2@gmail.com"
+
+[[kv_namespaces]]
+binding = "KEYS"
+id = "516750f08eaa42cfbe6a9ddce7c29733"
+
+[ai]
+binding = "AI"
