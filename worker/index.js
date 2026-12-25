@@ -73,7 +73,7 @@ async function getKey(env, provider) {
 // ---------- AI providers (text) ----------
 async function cfText(env, system, user) {
   if (!env.AI) throw new Error("cf_ai_not_bound");
-  const model = env.CF_TEXT_MODEL || "@cf/meta/llama-3.1-8b-instruct";
+  const model = env.CF_TEXT_MODEL || "@cf/meta/llama-3.1-8b-instruct-fast";
   const r = await env.AI.run(model, {
     messages: [
       { role: "system", content: system },
